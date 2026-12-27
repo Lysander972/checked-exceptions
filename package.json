@@ -1,0 +1,25 @@
+{
+  "name": "@lilysandros/checked-exceptions",
+  "version": "0.1.0",
+  "description": "Checked exception base class and throws method decorator for TypeScript",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lysander972/checked-exceptions.git"
+  },
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": { "typescript": "6.0.3" }
+}

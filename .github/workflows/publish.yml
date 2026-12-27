@@ -1,0 +1,59 @@
+name: Package CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24.23.0'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm pack --ignore-scripts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: '*.tgz'
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    concurrency: npm-release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+      - name: Publish through npm trusted publishing
+        run: |
+          archive=$(echo *.tgz)
+          manifest=$(tar -xOf "$archive" package/package.json)
+          name=$(jq -r .name <<< "$manifest")
+          version=$(jq -r .version <<< "$manifest")
+          status=$(curl -sS -o metadata.json -w '%{http_code}' "https://registry.npmjs.org/${name/\//%2f}/$version")
+          case "$status" in
+            200) jq -e --arg version "$version" '.version == $version' metadata.json ;;
+            404) npm publish "$archive" --access public --provenance ;;
+            *) echo "Registry lookup failed with HTTP $status" >&2; exit 1 ;;
+          esac
